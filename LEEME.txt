@@ -1,0 +1,11 @@
+HOGAR AZUL - PAQUETE PARA USO SIN INTERNET
+Archivos (TODOS en minusculas, en la misma carpeta):
+ index.html, sw.js, pwa.js, manifest.webmanifest,
+ icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon.png
+
+1) Sube los 8 archivos a un repositorio de GitHub y activa Settings > Pages.
+2) Abre el enlace https con internet en cada celular y recorre la app.
+3) Instala: Android/PC boton "Instalar app"; iPhone Compartir > Agregar a pantalla de inicio.
+4) Prueba en modo avion antes del concurso.
+Prueba local: python3 -m http.server 8000  y abre http://localhost:8000
+Para forzar una version nueva: cambia VERSION='v1' a 'v2' en sw.js.
