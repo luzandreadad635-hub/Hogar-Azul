@@ -11,7 +11,17 @@ var SHELL = [
   './pwa.js',
   './icon-192.png',
   './icon-512.png',
-  './apple-touch-icon.png'
+  './apple-touch-icon.png',
+  './Estilos.css',
+  './funcionesssssss.js',
+  './img/ballenagris.jpg',
+  './img/Tortugagolfina.jpg',
+  './img/tiburonballena.jpg',
+  './img/vaquitamarina.jpg',
+  './img/Mantagigante.jpg',
+  './img/coral.jpg',
+  './img/pulpo.jpg',
+  './img/ploro.jpg',
 ];
 
 self.addEventListener('install', function (e) {
