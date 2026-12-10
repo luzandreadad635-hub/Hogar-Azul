@@ -174,6 +174,16 @@ dl.more dd{margin:0}
 .pbtn[disabled]{cursor:default}
 .cap{min-height:2.2rem;text-align:center;font:600 1.4rem var(--f-display)}
 .sym{display:grid;gap:.6rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.rescue-game{width:min(100%,400px);margin:0 auto}
+.rescue-canvas{display:block;width:100%;height:auto;aspect-ratio:1;border:2px solid var(--line);border-radius:18px;background:#075477;touch-action:none}
+.rescue-controls{display:flex;align-items:center;justify-content:center;gap:1rem}
+.rescue-pad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,48px);gap:.25rem}
+.rescue-pad button,.rescue-fire{min-height:48px;border:2px solid var(--accent);border-radius:12px;background:var(--surface);color:var(--ink);font:700 1.1rem var(--f-body);touch-action:none}
+.rescue-pad [data-move="up"]{grid-column:2}
+.rescue-pad [data-move="left"]{grid-column:1;grid-row:2}
+.rescue-pad [data-move="down"]{grid-column:2;grid-row:2}
+.rescue-pad [data-move="right"]{grid-column:3;grid-row:2}
+.rescue-fire{min-width:92px;padding:.5rem}
 
 /* campañas y progreso */
 form.card{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
@@ -318,6 +328,7 @@ body.calm *{animation:none!important;transition:none!important}
     <button type="button" class="card" data-g="quiz"><span class="tag">Preguntas</span><h3>¿Cuánto sabes del mar?</h3><p>Cinco preguntas con tres opciones y explicación.</p></button>
     <button type="button" class="card" data-g="residuos"><span class="tag">Playa limpia</span><h3>Separa los residuos</h3><p>Decide a dónde va cada objeto que encuentras en la playa.</p></button>
     <button type="button" class="card" data-g="patron"><span class="tag">Ritmo y atención</span><h3>Patrón de olas</h3><p>Repite la secuencia de formas, colores y sonidos.</p></button>
+    <button type="button" class="card" data-g="rescate"><span class="tag">Acción y limpieza</span><h3>Rescate del océano</h3><p>Mueve a la guardiana, limpia los residuos y alcanza 10 puntos.</p></button>
   </div>
   <div id="stage" hidden></div>
 </div></section>
@@ -458,19 +469,20 @@ $('#fa-grid').addEventListener('click',function(e){
 });
 
 /* resultados */
-var GM={'memorama-4':{l:'Memorama de 4 pares',low:true,u:'intentos'},'memorama-6':{l:'Memorama de 6 pares',low:true,u:'intentos'},quiz:{l:'Preguntas',u:'aciertos'},residuos:{l:'Separar residuos',u:'aciertos'},patron:{l:'Patrón de olas',u:'pasos'},'eval-antes':{l:'Evaluación de antes',u:'aciertos'},'eval-despues':{l:'Evaluación de después',u:'aciertos'}};
+var GM={'memorama-4':{l:'Memorama de 4 pares',low:true,u:'intentos'},'memorama-6':{l:'Memorama de 6 pares',low:true,u:'intentos'},quiz:{l:'Preguntas',u:'aciertos'},residuos:{l:'Separar residuos',u:'aciertos'},patron:{l:'Patrón de olas',u:'pasos'},rescate:{l:'Rescate del océano',u:'puntos'},'eval-antes':{l:'Evaluación de antes',u:'aciertos'},'eval-despues':{l:'Evaluación de después',u:'aciertos'}};
 function addResult(g,s,m){var p=me();if(!p)return;p.results.push({t:Date.now(),g:g,s:s,m:m||null});save()}
 
 /* juegos */
 var gid=0;
+var activeGameCleanup=null;
 function stage(){return $('#stage')}
-function leaveGame(){gid++;stage().hidden=true;stage().innerHTML='';$('#hub').hidden=false;try{speechSynthesis.cancel()}catch(e){}}
+function leaveGame(){if(activeGameCleanup){activeGameCleanup();activeGameCleanup=null}gid++;stage().hidden=true;stage().innerHTML='';$('#hub').hidden=false;try{speechSynthesis.cancel()}catch(e){}}
 function openStage(title,body){
   $('#hub').hidden=true;var s=stage();s.hidden=false;s.className='stage';
   s.innerHTML='<div class="row" style="justify-content:space-between"><h2>'+title+'</h2><button type="button" class="btn ghost sm" data-back>Volver a los juegos</button></div><div id="gbody" class="stack">'+body+'</div>';
   return $('#gbody')
 }
-$('#hub').addEventListener('click',function(e){var b=e.target.closest('[data-g]');if(!b)return;gid++;({memorama:gameMemory,quiz:gameQuiz,residuos:gameSort,patron:gamePattern})[b.dataset.g]();stage().scrollIntoView({block:'start'});var h=$('#stage h2');if(h){h.tabIndex=-1;h.focus()}});
+$('#hub').addEventListener('click',function(e){var b=e.target.closest('[data-g]');if(!b)return;gid++;({memorama:gameMemory,quiz:gameQuiz,residuos:gameSort,patron:gamePattern,rescate:gameRescue})[b.dataset.g]();stage().scrollIntoView({block:'start'});var h=$('#stage h2');if(h){h.tabIndex=-1;h.focus()}});
 stage().addEventListener('click',function(e){if(e.target.closest('[data-back]')){leaveGame();$('#hub button').focus()}});
 
 /* Memorama */
@@ -607,6 +619,107 @@ var PAT=[{n:'Tortuga',f:262,c:'--p1',s:'<circle cx="30" cy="30" r="22"/>'},{n:'P
 function gamePattern(){
   var g=openStage('Patrón de olas','<p>Mira, escucha y repite el patrón en el mismo orden. Cada figura tiene su forma, su color, su nombre y su sonido.</p><div class="row"><button type="button" class="btn" data-sp="900">Empezar (lento)</button><button type="button" class="btn ghost" data-sp="600">Empezar (normal)</button></div>');
   g.addEventListener('click',function(e){var b=e.target.closest('[data-sp]');if(b)playPattern(+b.dataset.sp)});
+}
+function gameRescue(){
+  var g=openStage('Rescate del océano','<p>Usa las flechas o los controles para mover a la guardiana. Pulsa espacio o “Limpiar” para lanzar una burbuja y retirar los residuos. Evita que te toquen; llega a 10 puntos para ganar.</p>'+
+    '<div class="rescue-game"><p class="muted" id="rescue-score" aria-live="polite">Puntos: 0 · Meta: 10</p><canvas class="rescue-canvas" id="rescue-canvas" width="400" height="400" role="img" aria-label="Juego del océano. Usa las flechas para moverte y espacio para limpiar residuos."></canvas>'+
+    '<div class="rescue-controls" aria-label="Controles del juego"><div class="rescue-pad" aria-label="Mover a la guardiana">'+
+    '<button type="button" data-move="up" aria-label="Mover arriba">↑</button><button type="button" data-move="left" aria-label="Mover a la izquierda">←</button><button type="button" data-move="down" aria-label="Mover abajo">↓</button><button type="button" data-move="right" aria-label="Mover a la derecha">→</button></div>'+
+    '<button type="button" class="rescue-fire" data-fire>Limpiar<br>●</button></div><p class="muted" id="rescue-status" role="status">¡A limpiar el océano!</p></div>');
+  var canvas=$('#rescue-canvas',g),ctx=canvas.getContext('2d'),scoreEl=$('#rescue-score',g),status=$('#rescue-status',g);
+  var my=gid,running=true,score=0,last=0,lastShot=0,keys={},shots=[],player={x:38,y:200,r:17};
+  var trash=[{x:150,y:60,r:18,type:0},{x:300,y:215,r:19,type:1}],bubbles=[];
+  for(var i=0;i<12;i++)bubbles.push({x:Math.random()*400,y:Math.random()*400,r:2+Math.random()*4,s:1+Math.random()*2});
+  function resetTrash(t){t.x=40+Math.random()*330;t.y=-20-Math.random()*130}
+  function fire(){
+    if(!running||Date.now()-lastShot<280)return;
+    lastShot=Date.now();shots.push({x:player.x+16,y:player.y,v:8});tone(520,.12);
+  }
+  function keyDown(e){
+    var k=e.key.toLowerCase(),map={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};
+    if(map[k]){keys[map[k]]=true;e.preventDefault()}
+    if(k===' '||k==='spacebar'){e.preventDefault();if(!e.repeat)fire()}
+  }
+  function keyUp(e){
+    var k=e.key.toLowerCase(),map={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};
+    if(map[k])keys[map[k]]=false;
+  }
+  function pointerDown(e){
+    var b=e.target.closest('[data-move],[data-fire]');if(!b)return;
+    e.preventDefault();
+    if(b.hasAttribute('data-fire'))fire();else keys[b.dataset.move]=true;
+    if(b.setPointerCapture&&e.pointerId!==undefined)b.setPointerCapture(e.pointerId);
+  }
+  function pointerUp(e){var b=e.target.closest('[data-move]');if(b)keys[b.dataset.move]=false}
+  function cleanup(){
+    running=false;document.removeEventListener('keydown',keyDown);document.removeEventListener('keyup',keyUp);
+    g.removeEventListener('pointerdown',pointerDown);g.removeEventListener('pointerup',pointerUp);
+    g.removeEventListener('pointercancel',pointerUp);g.removeEventListener('lostpointercapture',pointerUp);
+    keys={};
+  }
+  activeGameCleanup=cleanup;
+  document.addEventListener('keydown',keyDown);document.addEventListener('keyup',keyUp);
+  g.addEventListener('pointerdown',pointerDown);g.addEventListener('pointerup',pointerUp);
+  g.addEventListener('pointercancel',pointerUp);g.addEventListener('lostpointercapture',pointerUp);
+  g.addEventListener('click',function(e){
+    if(e.target.closest('[data-restart]')){
+      cleanup();activeGameCleanup=null;gid++;gameRescue();
+    }
+  });
+  function circle(x,y,r,color){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()}
+  function drawTrash(t){
+    ctx.save();ctx.translate(t.x,t.y);
+    if(t.type===0){
+      ctx.fillStyle='#F3A712';ctx.beginPath();ctx.moveTo(-12,-13);ctx.lineTo(12,-13);ctx.lineTo(16,12);ctx.lineTo(-16,12);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#FFF3D1';ctx.fillRect(-8,-8,16,3);ctx.fillRect(-8,0,16,3);
+    }else{
+      ctx.fillStyle='#E8F0F2';ctx.beginPath();ctx.moveTo(-14,-10);ctx.lineTo(-8,-18);ctx.lineTo(8,-18);ctx.lineTo(14,-10);ctx.lineTo(12,13);ctx.quadraticCurveTo(0,20,-12,13);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#D84A37';ctx.fillRect(-10,-5,20,7);
+    }
+    ctx.restore();
+  }
+  function draw(){
+    var grad=ctx.createLinearGradient(0,0,0,400);grad.addColorStop(0,'#1685a5');grad.addColorStop(1,'#063451');ctx.fillStyle=grad;ctx.fillRect(0,0,400,400);
+    ctx.fillStyle='rgba(190,245,255,.13)';ctx.beginPath();ctx.ellipse(80,340,120,24,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(320,375,150,30,0,0,Math.PI*2);ctx.fill();
+    bubbles.forEach(function(b){circle(b.x,b.y,b.r,'rgba(210,250,255,.65)')});
+    trash.forEach(drawTrash);
+    shots.forEach(function(s){circle(s.x,s.y,7,'#C9FAFF');circle(s.x,s.y,3,'#FFFFFF')});
+    ctx.fillStyle='#F2C94C';ctx.beginPath();ctx.moveTo(player.x-15,player.y);ctx.lineTo(player.x-25,player.y-10);ctx.lineTo(player.x-25,player.y+10);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#E5F4F7';ctx.fillRect(player.x-9,player.y-13,19,27);circle(player.x,player.y-17,12,'#FFD5AE');circle(player.x+2,player.y-18,8,'#75D5E8');
+    ctx.fillStyle='#E5F4F7';ctx.fillRect(player.x-16,player.y-5,6,17);ctx.fillStyle='#164D67';ctx.fillRect(player.x-13,player.y+10,7,9);ctx.fillRect(player.x+5,player.y+10,7,9);
+    ctx.fillStyle='#FFFFFF';ctx.font='bold 17px sans-serif';ctx.fillText('RESCATA EL MAR',12,26);
+    if(!running&&score>=10){ctx.fillStyle='rgba(2,31,49,.78)';ctx.fillRect(0,0,400,400);ctx.fillStyle='#FFFFFF';ctx.textAlign='center';ctx.font='bold 38px sans-serif';ctx.fillText('¡Ganaste!',200,190);ctx.font='bold 24px sans-serif';ctx.fillText('¡El océano está más limpio!',200,230);ctx.textAlign='start'}
+  }
+  function frame(now){
+    if(!running||my!==gid)return;
+    var dt=Math.min((now-last)/16.67||1,2);last=now;
+    if(keys.up)player.y-=4.5*dt;if(keys.down)player.y+=4.5*dt;
+    if(keys.left)player.x-=4.5*dt;if(keys.right)player.x+=4.5*dt;
+    player.x=Math.max(20,Math.min(380,player.x));player.y=Math.max(25,Math.min(380,player.y));
+    bubbles.forEach(function(b){b.x+=b.s*dt;if(b.x>405){b.x=-5;b.y=Math.random()*400}});
+    shots.forEach(function(s){s.x+=s.v*dt});
+    shots=shots.filter(function(s){return s.x<420});
+    trash.forEach(function(t){
+      if(!running)return;
+      t.y+=2.2*dt;if(t.y>420)resetTrash(t);
+      if(Math.hypot(t.x-player.x,t.y-player.y)<t.r+player.r){
+        score--;resetTrash(t);scoreEl.textContent='Puntos: '+score+' · Meta: 10';status.textContent='¡Cuidado! Un residuo te tocó. Puntos: '+score;tone(180,.2,'triangle');buzz([50,30,50]);announce(status.textContent);
+      }
+      for(var j=shots.length-1;j>=0;j--){
+        if(Math.hypot(t.x-shots[j].x,t.y-shots[j].y)<t.r+8){
+          shots.splice(j,1);score++;resetTrash(t);scoreEl.textContent='Puntos: '+score+' · Meta: 10';status.textContent='¡Residuo retirado! Puntos: '+score;tone(660,.18);buzz(35);announce(status.textContent);
+          if(score>=10){
+            running=false;cleanup();activeGameCleanup=null;addResult('rescate',score,10);status.textContent='¡Ganaste! Limpiaste el océano y alcanzaste 10 puntos.';tone(784,.4);draw();
+            g.insertAdjacentHTML('beforeend','<div class="fb" role="status"><strong>¡Ganaste!</strong>Limpiaste el océano y conseguiste '+score+' puntos.</div><div class="row"><button type="button" class="btn" data-restart>Jugar otra vez</button><button type="button" class="btn ghost" data-back>Volver a los juegos</button></div>');
+            return;
+          }
+          break;
+        }
+      }
+    });
+    draw();requestAnimationFrame(frame);
+  }
+  draw();requestAnimationFrame(frame);
 }
 async function playPattern(speed){
   var my=gid,g=$('#gbody'),seq=[],pos=0,accept=false;
